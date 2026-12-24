@@ -1,0 +1,4 @@
+// Esegue tutte le serie di prove, un gruppo dopo l'altro: ognuna usa già più processi e il browser vuole il computer libero
+const { spawn } = require('child_process'), path = require('path'), t0 = Date.now();
+const run = l => Promise.all(l.map(f => new Promise(ok => spawn(process.execPath, [path.join(__dirname, f)], { stdio: 'inherit' }).on('close', c => { if (c) process.exitCode = 1; ok(); }))));
+run(['motore.js', 'solidi.js', 'progetti.js', 'trasferimento.js', 'impronte.js', 'puzzle-solido.js', 'officina.js', 'flessibile.js']).then(() => run(['lampade.js', 'portachiavi.js'])).then(() => run(['puzzle-motore.js'])).then(() => run(['puzzle-tasselli.js'])).then(() => run(['puzzle-immagini.js'])).then(() => run(['browser.js'])).then(() => run(['puzzle-browser.js'])).then(() => console.log(`${process.exitCode ? 'PROVE NON SUPERATE' : 'Tutte le prove superate'} in ${Math.round((Date.now() - t0) / 1000)} s`));

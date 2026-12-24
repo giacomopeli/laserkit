@@ -1,0 +1,23 @@
+// Foglio di montaggio stampabile: dati, elenco dei pezzi, passaggi illustrati.
+const Istruzioni = (() => {
+  const G = Geo, esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const thumb = q => { const f = Fogli.face(q), b = G.bbox(q.shape.map(r => r.map(f))), w = b[2] - b[0], h = b[3] - b[1], m = Math.max(w, h * 2) * .03; return `<svg viewBox="${(b[0] - m).toFixed(2)} ${(-b[3] - m).toFixed(2)} ${(w + 2 * m).toFixed(2)} ${(h + 2 * m).toFixed(2)}"><path d="${q.shape.map(r => 'M' + G.simplify(r, .05).map(f).map(v => v[0].toFixed(2) + ' ' + (-v[1]).toFixed(2)).join('L') + 'Z').join('')}"/></svg>`; };
+  function html(M, doc, t, name, nf, nx) {
+    const p = M.p, done = [], bench = {}, all = M.parts, b = [0, 1, 2].map(i => Math.max(...all.map(q => q.box3[i][1])) - Math.min(...all.map(q => q.box3[i][0])));
+    let h = `<article class="sheet"><h1>${t(M.info.name)}</h1><p class="sub">${t(M.ruler ? 'Scheda di lavorazione' : 'Istruzioni di montaggio')}</p><div class="hero"><img alt="" src="${Vista.snapshot(all, [], 760, 500, true)}"><dl class="data num">` +
+      [[t('Pezzi'), all.length + (Fogli.many(M) > 1 ? ' × ' + Fogli.many(M) : '')], [t(M.ruler ? 'Misura finita' : 'Modello montato'), `${nf(b[0], 0)} × ${nf(b[2], 0)} × ${nf(b[1], 0)} mm`], [t('Spessore'), nf(p.T, 2) + ' mm'], [t('Kerf'), p.kerfOn ? nf(p.kerf, 2) + ' mm' : t('non compensato')], ...(M.stack || M.ruler ? [] : [[t('Gioco'), nf(p.gap, 2) + ' mm']]), [t('Fogli'), `${doc.docs.length}, ${nf(doc.area.W, 0)} × ${nf(doc.area.H, 0)} mm`]].map(([a, c]) => `<dt>${a}</dt><dd>${c}</dd>`).join('') + '</dl></div>';
+    h += `<h2>${t('Prima di cominciare')}</h2><ul class="tips">${(M.ruler ? ['Incidi prima di tagliare: il pezzo resta fermo e la scala è allineata al contorno.', 'Importa il disegno alla sua misura, senza ridimensionarlo.', 'Misura il kerf con cura: da lì dipende la posizione del bordo finito.', 'A lavoro finito controlla con un calibro la distanza fra due tacche lontane.'] : M.tips || (M.box && !M.stack ? ['Controlla di avere tutti i pezzi e ordinali per numero.', 'Prova ogni incastro a secco. Se è duro, passa la carta vetrata fine sui bordi della fessura: non forzare.', 'Monta tutto a secco, poi smonta e rimetti insieme con un velo di colla negli incastri fissi. Coperchi mobili, perni e cassetti restano senza colla.', 'Nelle figure i pezzi da aggiungere sono colorati e staccati dalla loro posizione.'] : M.stack ? ['Controlla di avere tutti i pezzi e ordinali per numero.', 'Prova la pila a secco prima di stendere la colla.', 'Usa colla da legno in velo sottile, lontano dai bordi, e tieni la pila sotto un peso mentre asciuga.', 'Nelle figure i pezzi da aggiungere sono colorati e staccati dalla loro posizione.'] : ['Controlla di avere tutti i pezzi e ordinali per numero.', 'Prova ogni incastro a secco. Se è duro, passa la carta vetrata fine sui bordi della fessura: non forzare.', 'I pezzi si tengono da soli. Per un modello definitivo metti una goccia di colla da legno negli incastri.', 'Nelle figure i pezzi da aggiungere sono colorati e staccati dalla loro posizione.'])).map(x => `<li>${t(x)}</li>`).join('')}</ul>`;
+    h += `<h2>${t('Che cosa serve')}</h2><ul class="tips">${Spesa.list(M, doc).map(r => `<li>${esc(Spesa.line(r, t, nx))}</li>`).join('')}</ul>`;
+    const alone = M.ruler && all.length === 1; if (!alone) h += `<h2>${t('Montaggio')}</h2>`;   // un righello intero non si monta
+    if (!alone) M.steps.forEach((s, i) => {
+      // montaggi a parte: in figura c'è solo ciò che si sta montando; poi il gruppo intero va al suo posto
+      const apart = s.items.every(x => x.bench), before = apart ? [...new Set(s.items.map(x => x.bench))].flatMap(k => bench[k] || []) : done.slice(), fresh = s.items.flatMap(x => x.bring ? bench[x.bring].map(part => ({ ...x, part })) : [x]);
+      const img = Vista.snapshot(before, fresh.map(x => ({ ...x, gap: !i && x === fresh[0] ? 0 : M.stack ? .14 : .1 })), 720, 460);
+      h += `<section class="step"><div class="n">${i + 1}</div><div><h3>${t(s.title, ...s.args)}</h3><p>${t(s.text)}</p><ul class="chips num">${s.items.map(({ part: q }) => `<li><b>${q.num}</b> ${esc(name(q))}</li>`).join('')}</ul></div>${img ? `<img alt="" src="${img}">` : '<span></span>'}</section>`;
+      s.items.forEach(x => { if (x.bench) (bench[x.bench] ||= []).push(x.part); else done.push(...(x.bring ? bench[x.bring] : [x.part])); });
+    });
+    h += `<h2>${t('Elenco dei pezzi')}</h2><div class="list num">${all.map(q => `<div>${thumb(q)}<span><b>${q.num}</b> ${esc(name(q))}</span><span>${nf(q.box[2] - q.box[0], 0)} × ${nf(q.box[3] - q.box[1], 0)} mm</span></div>`).join('')}</div></article>`;
+    return h;
+  }
+  return { html };
+})();

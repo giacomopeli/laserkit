@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<!--
+  LaserKit __VERSIONE__
+  Copyright 2026 Giacomo Peli
+  Licensed under the Apache License, Version 2.0: http://www.apache.org/licenses/LICENSE-2.0
+  Redistributed or modified versions must keep this notice and the NOTICE file.
+  Includes three.js (MIT) and Clipper (Boost): full notices in the Guide.
+-->
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LaserKit</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%230d6b63'/%3E%3Cpath fill='%23a9dcd5' d='M26 11h12v31H26z'/%3E%3Cpath fill='%23fff' d='M9 34h15v10h16V34h15v17H9z'/%3E%3C/svg%3E">
+<style>
+/*__STILE__*/
+</style>
+</head>
+<body data-mode="3d">
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round"><path d="M2.500 12.500h7v3.500h5v-3.500h7v7.500h-19z"/><path d="M9.500 12.500V3.500h5v9M12 10v6"/></svg>
+    <span>LaserKit</span>
+  </div>
+  <div class="menu"><button class="btn" id="fileMenu" aria-haspopup="true" aria-expanded="false" aria-controls="fileList">File</button><div id="fileList" role="menu" aria-label="File" hidden></div></div>
+  <select class="btn" id="page" aria-label="Che cosa progettare"></select>
+  <span id="docName"></span>
+  <input type="file" id="file" accept=".stl,.obj" aria-label="File 3D" hidden>
+  <input type="file" id="prj" accept=".laserkit,.puzzlaser" aria-label="Progetto" hidden>
+  <select class="btn" id="lang" aria-label="Lingua"><option value="it">Italiano</option><option value="en">English</option></select>
+  <button class="btn ico" id="theme" title="Tema chiaro / scuro" aria-label="Cambia tema"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/></svg></button>
+  <button class="btn" id="reset" title="Torna ai valori iniziali"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v3.500h3.500M3.300 6.300A5.500 5.500 0 1 1 2.600 9"/></svg><span class="lbl">Ripristina</span></button>
+  <button class="btn" id="help" title="Guida"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="6.300"/><path d="M6.200 6.300a1.900 1.900 0 1 1 2.700 1.700c-.6.3-.9.7-.9 1.300M8 11.500v.01"/></svg><span class="lbl">Guida</span></button>
+</header>
+
+<main id="view">
+  <canvas id="gl" aria-label="Anteprima 3D del modello"></canvas>
+  <canvas id="cv" aria-label="Foglio di taglio" hidden></canvas>
+  <div id="noGl" hidden>La vista 3D non è disponibile in questo browser. Fogli di taglio ed esportazione funzionano lo stesso.</div>
+  <div id="empty" hidden><div>
+    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round"><path d="M16 4l11 4.500L16 13 5 8.500zM5 13.500L16 18l11-4.500M5 18.500L16 23l11-4.500M5 23.500L16 28l11-4.500"/></svg>
+    <h2>Carica un modello 3D</h2>
+    <p>Trascina qui un file STL oppure OBJ. Il programma lo taglia in strati alti quanto il tuo materiale, numerati e pronti da incollare. Il file resta sul tuo computer.</p>
+    <button class="btn pri" id="pick">Scegli il file</button><button class="btn" id="sample">Prova con un esempio</button>
+  </div></div>
+  <div id="doc" hidden></div>
+  <div id="plan" hidden aria-label="Pianta dei divisori"></div>
+  <div id="comp" hidden tabindex="-1"></div>
+  <div id="tag" hidden></div>
+  <div class="float" id="modes" role="group" aria-label="Vista">
+    <button class="btn" data-view="plan" id="asPlan" hidden>Pianta</button><button class="btn" data-view="comp" id="asComp" hidden>Composizione</button><button class="btn" data-view="3d">Modello 3D</button><button class="btn" data-view="sheet">Fogli</button><button class="btn" data-view="doc">Istruzioni</button>
+  </div>
+  <div class="float" id="views" role="group" aria-label="Inquadratura">
+    <button class="btn v" data-look="3q">Tre quarti</button><button class="btn v" data-look="side">Lato</button><button class="btn v" data-look="front">Fronte</button><button class="btn v" data-look="top">Alto</button>
+    <button class="btn" id="fit3" title="Tasto F">Adatta</button>
+  </div>
+  <div class="float player" id="player" role="group" aria-label="Montaggio animato" hidden></div>
+  <div class="float" id="tools">
+    <button class="btn" id="assemble" title="Mostra come si montano i pezzi, un passo alla volta">Montaggio</button>
+    <label><span>Vista esplosa</span><input type="range" id="explode" min="0" max="100" value="0" aria-label="Vista esplosa"></label>
+    <label id="openBox" hidden><span>Apertura</span><input type="range" id="open" min="0" max="100" value="0" aria-label="Apertura"></label>
+    <label id="litBox" hidden><span>Luce accesa</span><input type="checkbox" class="sw" id="lit" aria-label="Luce accesa"></label>
+    <label><span>Trasparenza</span><input type="range" id="alpha" min="0" max="85" value="0" aria-label="Trasparenza"></label>
+    <label><span>Incisioni</span><input type="checkbox" class="sw" id="marks" checked aria-label="Incisioni"></label>
+    <select class="btn" id="skin" aria-label="Aspetto del materiale"></select>
+    <button class="btn" id="shot" title="Salva la vista come immagine PNG">Immagine</button>
+  </div>
+  <div class="float" id="sheetNav" hidden>
+    <button class="btn ico" id="sp" aria-label="Foglio precedente">‹</button><span class="num" id="sv"></span><button class="btn ico" id="sn" aria-label="Foglio successivo">›</button>
+  </div>
+  <div class="float" id="zoom" hidden style="bottom:12px">
+    <button class="btn ico" id="zo" aria-label="Riduci">−</button><span id="zv" class="num"></span><button class="btn ico" id="zi" aria-label="Ingrandisci">+</button>
+    <button class="btn" id="fit" title="Tasto F">Adatta</button>
+  </div>
+  <div class="float" id="print" hidden><button class="btn" id="doPrint"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4.500 6V2h7v4M4.500 11.500H2V6h12v5.500h-2.500M4.500 9.500h7V14h-7z"/></svg>Stampa</button></div>
+</main>
+
+<aside id="side">
+  <div class="scroll" id="form"></div>
+  <div class="act">
+    <button class="btn pri" id="recalc" title="Tasto R" style="grid-column:1/-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"><path d="M13.500 2.500V6H10M2.500 13.500V10H6M13 6A5.300 5.300 0 0 0 3.600 4.700M3 10a5.300 5.300 0 0 0 9.400 1.300"/></svg>Ricalcola</button>
+    <label>Ricalcolo automatico <input type="checkbox" class="sw" id="auto" checked></label>
+  </div>
+</aside>
+
+<aside id="info">
+  <div class="sec"><h2>Risultato</h2><dl class="num" id="res"></dl></div>
+  <div class="sec" id="secCut" hidden><h2>Sezione fra due celle</h2><div id="cut"></div></div>
+  <div class="sec"><h2>Controlli</h2><ul class="chk" id="chk"></ul></div>
+  <div class="sec"><h2>Livelli esportati</h2><div class="lay num" id="lay"></div></div>
+  <div class="sec"><h2>Lista della spesa</h2><ul class="buy num" id="buy"></ul><button class="btn" id="buyCopy">Copia la lista</button></div>
+  <div class="sec" id="secPcs"><h2>Elenco dei pezzi</h2><div class="pcs num" id="pcs"></div></div>
+</aside>
+
+<footer class="num" id="foot"><span id="stPos"></span><span id="stPc"></span><span id="stMsg" role="status"></span></footer>
+
+<dialog id="imp"></dialog>
+<dialog id="ask"></dialog>
+<dialog id="create"></dialog>
+<dialog id="dlg">
+  <div lang="it">
+  <h2>Guida rapida</h2>
+  <h3>Browser consigliato</h3>
+  <p>LaserKit funziona al meglio nei browser basati su Chromium: Chrome, Edge, Brave, Opera, Vivaldi. Solo lì può riscrivere il file del progetto e salvarlo da solo. Negli altri, come Firefox e Safari, il resto funziona ma ogni salvataggio scarica una copia. Il programma per Windows usa già Chrome o Edge.</p>
+  <h3>Prima di tagliare</h3>
+  <ol>
+    <li><b>Misura lo spessore</b> del materiale con un calibro: un compensato venduto come 3 mm può essere 2,7 o 3,2. Scrivi la misura vera in "Spessore".</li>
+    <li><b>Scrivi il kerf</b>, cioè la larghezza del materiale bruciato dal raggio. Ogni pezzo è separato, quindi la correzione è completa: i contorni si allargano e fori e fessure si stringono di metà kerf.</li>
+    <li><b>Il gioco</b> è l'aria lasciata in ogni fessura. Aumentalo se i pezzi entrano a fatica, portalo a zero se sono laschi.</li>
+    <li>Taglia prima un solo pezzo piccolo con la sua fessura e prova l'incastro.</li>
+  </ol>
+  <h3>Importare in LightBurn o Inkscape</h3>
+  <p>I colori diventano livelli, nell'ordine di lavorazione: nero incisione, verde numeri, rosso taglio interno, blu taglio esterno. Nero e verde devono segnare, non tagliare. Con il DXF l'unità di importazione deve essere in millimetri. Se i fogli sono più di uno, il file esportato è un archivio ZIP con un disegno per foglio. Controlla sempre che la misura importata corrisponda a quella indicata in "Foglio".</p>
+  <h3>Salvare e riprendere</h3>
+  <p>Nel menu <b>File</b>, <b>Salva</b> (Ctrl+S) crea un file .laserkit con il modello scelto e tutte le sue impostazioni; dalla volta dopo riscrive lo stesso file, in Chrome ed Edge, mentre negli altri browser scarica una copia. <b>Salva con nome</b> (Ctrl+Maiusc+S) ne crea un altro. Dopo il primo salvataggio, il <b>Salvataggio automatico</b> riscrive il file da solo a ogni modifica (Chrome, Edge e programma per Windows); si spegne dallo stesso menu. Ogni modello ha il suo progetto: il nome è in alto, con un punto se ci sono modifiche non salvate. <b>Nuovo</b> chiede che cosa creare e parte dai valori iniziali, tenendo macchina e materiale. Dentro ci sono anche le tue immagini usate nel lavoro e il modello 3D del solido a fette, quindi si riapre anche su un altro computer. Per continuare usa <b>Apri</b> (Ctrl+O), oppure trascina il file nella pagina: LaserKit torna da solo al modello giusto. I puzzle si salvano in un file .puzzlaser, lo stesso di Puzzlaser.</p>
+  <h3>Anteprima 3D</h3>
+  <p>Trascina per ruotare, rotella per lo zoom, tasto destro o Maiusc per spostare. Fai clic su un pezzo per sapere qual è: lo ritrovi colorato anche nel foglio di taglio.</p>
+  <p><b>Montaggio</b>, sotto l'anteprima, mostra i pezzi che vanno al loro posto uno alla volta, nell'ordine delle istruzioni. Puoi fermarlo (barra spaziatrice), andare avanti e indietro di un passo, cambiare velocità e girare il modello mentre si muove. I gruppi da montare a parte si formano accanto. Vale anche per i puzzle.</p>
+  <h3>Lista della spesa</h3>
+  <p>Nella colonna di destra e nelle istruzioni trovi che cosa comprare: fogli, viti, magneti, portalampada e così via, già moltiplicati per le copie. "Copia la lista" la mette negli appunti.</p>
+  <h3>Ponticelli</h3>
+  <p>Sono piccole parti non tagliate che tengono i pezzi nel foglio, così non cadono nella griglia e non si spostano mentre il raggio lavora. Accendi la sezione "Ponticelli": nel foglio di taglio compaiono come punti arancioni, messi nei tratti dritti e lontano dagli angoli. La misura è il legno che resta davvero, kerf già compreso. Comincia da 0,5 mm e aumenta se i pezzi si staccano da soli.</p>
+  <h3>Monumenti</h3>
+  <p>Torre Eiffel, Big Ben, Mole Antonelliana, pagoda, Arco di Trionfo, Partenone, Colosseo e Torre di Pisa seguono le proporzioni degli originali, semplificate. Scegli la misura e il livello di dettaglio; la base c'è sempre e porta la targhetta, con il nome del monumento se il testo è vuoto. Se il modello è troppo piccolo per lo spessore scelto, il programma lo ingrandisce e te lo segnala. Monta nell'ordine delle istruzioni: un piano chiude quello sotto.</p>
+  <h3>Scatole</h3>
+  <p>Scegli il tipo in alto a sinistra: rettangolare, cassettiera, forme e poligoni, impilabile, angoli incrociati, gradini, vassoio con le sponde inclinate, divisori per cassetti, retro curvo, casetta, con manico, inclinata, torre per dadi, mensola, serie di scatole una nell'altra, base Gridfinity, cerniera flessibile. "Modelli pronti" dà un punto di partenza. Le misure possono essere interne, esterne o di un singolo scomparto. Nei campi degli scomparti scrivi i millimetri separati da spazi: "40 60 *" fa due colonne fisse e una che prende il resto. Il cursore "Apertura" muove coperchi, ante e cassetti. I numeri stanno sulle facce interne e le scritte su quelle esterne, quindi il pezzo con la scritta non è numerato. Cerniere e perni si tagliano dalla stessa lastra; solo viti, pomelli, manico a tondino e spine degli anelli richiedono pezzi da comprare.</p>
+  <p>"Dentro la scatola", nella rettangolare, aggiunge un vassoietto estraibile, una lastra forata o le culle per bottiglie. Nella scatola con il retro curvo fondo, retro e coperchio sono un'unica lastra che si piega a ogni apertura: il legno alla lunga può cedere, quindi scegli un materiale flessibile e prova la piega. La mensola va fissata con viti e tasselli adatti: il programma non calcola il peso che regge.</p>
+  <p>Per i divisori dei cassetti scrivi le misure interne del cassetto e disegna gli scomparti nella vista "Pianta": clic su uno scomparto per dividerlo o eliminarlo, clic su una quota per scriverla, trascinamento per spostare un divisorio. Le quote fissate restano ferme, le altre si dividono lo spazio. Svuota una quota per liberarla. Sponde e fondo si aggiungono uno per uno.</p>
+  <p>"Base Gridfinity" crea la griglia da 42 mm per i contenitori componibili dello standard aperto Gridfinity, a celle o su misura di un cassetto. Il laser taglia dritto, quindi le aperture seguono il profilo del piede a gradini, uno per strato: la "Sezione" mostra come appoggia. Magneti e teste delle viti stanno in uno strato sotto la griglia. Se la base non entra nella macchina si divide in piastre con un giunto nascosto. Prova un contenitore vero su una base di una sola cella prima di tagliare il resto. Gridfinity è un sistema ideato da Zack Freedman; LaserKit non è collegato al suo autore.</p>
+  <p>Nelle pareti flessibili i tagli fitti permettono la piega. "Cerniera flessibile" ne crea una su misura: scegli angolo, raggio e uno di sei disegni (dritto, onde, zigzag, rombi, ellissi, incrociato). Gli stessi disegni si usano nelle scatole che si piegano. Il programma dice il raggio più stretto a cui le strisce non si toccano, ma non sa quanto resiste il tuo legno: "Campione" prepara alcune strisce con passo crescente, da piegare fino a trovare quella giusta.</p>
+  <h3>Modello 3D per altri programmi</h3>
+  <p>"Esporta", nel menu File, salva anche il modello montato: STL per vederlo o stamparlo, OpenSCAD per modificarlo scrivendo, STEP per SolidWorks, Fusion, FreeCAD e Onshape, dove ogni pezzo diventa un corpo solido con il suo nome. Le lastre sono alla misura nominale, senza kerf, e l'asse Z è in alto. Le pareti flessibili sono curvate a faccette.</p>
+  <h3>Solido a fette</h3>
+  <p>Carica un file STL oppure OBJ: diventa una pila di strati, ognuno alto quanto lo spessore del materiale. L'altezza finale è un numero intero di strati. Se il modello appare coricato, cambia l'asse verticale. Su ogni strato sono incisi il numero e il contorno del successivo, che restano nascosti quando incolli.</p>
+  <h3>Quadri a strati</h3>
+  <p>Fra le forme ci sono anche nove palline di Natale, con cappuccio e foro per il nastro. In quella tonda la larghezza è il diametro. Le composizioni pronte partono da misure adatte a un albero.</p>
+  <p>Nella vista "Composizione" scegli lo strato a destra e fai clic su una sagoma della libreria, oppure trascinala sul quadro. Lo strato 1 è il più lontano. Ogni strato contiene anche quello che ha davanti: non si vede, ma così ogni pezzo sciolto ha sempre legno su cui incollarsi. Per un singolo oggetto puoi evitarlo togliendo la spunta "anche su strati sottostanti", accanto al suo nome: resta solo sul suo strato, e i controlli segnalano se sotto non trova legno. Colline, prati e onde riempiono da soli lo spazio fino al bordo basso. In rosso compaiono i dettagli più sottili del minimo, che non vengono tagliati.</p>
+  <p>In "Le mie immagini" aggiungi PNG, JPEG, WebP o SVG: diventano una sagoma oppure un rilievo con un tono per strato. L'immagine resta sul tuo computer, nella memoria di questo browser; "Salva la libreria" ne fa una copia in un file. Le foto rendono bene solo se il soggetto si stacca dallo sfondo.</p>
+  <h3>Righelli</h3>
+  <p>Righello dritto, squadre e goniometri, con la scala incisa e il contorno tagliato. Ogni bordo ha la sua unità: centimetri, millimetri, pollici in frazioni o decimali, oppure metri in scala, come 1:100. Le tacche non si spostano mai: il kerf allarga soltanto la linea di taglio, quindi con lo zero "Sul bordo" il bordo finito cade esattamente sullo zero. Per questo il kerf va misurato bene. Dopo l'importazione non ridimensionare il disegno e controlla con un calibro la distanza fra due tacche lontane.</p>
+  <p>Un righello più lungo della macchina si divide in pezzi uniti a coda di rondine: attiva "Righello lungo". Incidi prima di tagliare, così il pezzo non si muove. È uno strumento per disegno e laboratorio, non certificato.</p>
+  <h3>Mandala</h3>
+  <p>Nella pagina dei quadri scegli "Mandala" per un pezzo solo traforato, oppure "Mandala a strati" per averlo in profondità. "Nuovo disegno" ne genera un altro; il numero permette di ritrovarlo. Il legno fra due aperture non scende mai sotto il ponticello più sottile: per più dettagli aumenta il diametro o riduci quella misura. Negli strati a intaglio le aperture si stringono verso il fondo, nella conca il centro è il punto più lontano, nel rilievo sporge verso chi guarda.</p>
+  <h3>Lampade</h3>
+  <p>Cinque famiglie: lamelle radiali, doppio guscio, strati orizzontali, lanterna traforata e poliedro. Scegli "Da tavolo" o "Sospesa", poi la sorgente di luce: il foro proposto per il portalampada è indicativo, quindi misura il tuo con un calibro. L'ingombro della lampadina serve a controllare che il legno resti lontano. "Luce accesa", sotto l'anteprima, mostra il chiarore e le ombre.</p>
+  <p>Usa solo lampadine a LED di bassa potenza, mai alogene, a incandescenza o candele vere: il legno brucia. Portalampada, cavo e serracavo vanno comprati, certificati e adatti al peso. Il programma non verifica la sicurezza elettrica: se non sei pratico, fai fare il collegamento a un elettricista.</p>
+  <h3>Portachiavi a strati</h3>
+  <p>Nella pagina dei quadri scegli "Portachiavi a strati": una figura della libreria o una tua immagine, un nome, oppure tutti e due. Sotto ogni lettera c'è sempre legno su cui incollarla. Scrivi più nomi separati da virgole per ottenere un portachiavi per ognuno. "Tondo LaserKit" è il nostro carattere, uguale su ogni computer; gli altri sono quelli installati sul tuo.</p>
+  <h3>Puzzle</h3>
+  <p>Cinque tipi: classico, esagoni, cerchio, celtico e Voronoi. "Nuova variante" cambia il disegno dei pezzi; "Trova la migliore" ne prova molte per alcuni secondi e tiene quella con meno errori e avvisi e con gli incastri più saldi. Cambia solo il seme. Mentre cerca il programma è bloccato: attendi la fine della barra, o fermati prima.</p>
+  <p>"Modello 3D" mostra il puzzle montato e la vista esplosa allarga i pezzi, alza la cornice e abbassa il fondo. Il progetto salvato è un file .puzzlaser, con dentro anche l'immagine: è lo stesso formato di Puzzlaser. Tasti: R ricalcola, N nuova variante, M trova la migliore, F adatta, Ctrl+S salva, Ctrl+O apri.</p>
+  <p><b>Puzzle da un'immagine</b>: accendi Immagine e scegli un disegno, meglio se nero su fondo chiaro o trasparente. "Sagoma" dà al puzzle la forma della figura, con o senza il disegno inciso; "Solo incisione" mette il disegno su un puzzle normale. Il margine irrobustisce le parti sottili. Il disegno è un livello arancione a parte, da incidere in modalità riempimento prima dei tagli. Le foto e le sfumature non sono adatte: diventano aree piene.</p>
+  <p><b>Tasselli di partenza</b>: incastri sul contorno del puzzle. Con la cornice, i pezzi che li portano si agganciano al suo bordo interno e indicano da dove iniziare.</p>
+  <p><b>Kerf nei puzzle</b>: "Linea unica" fa un solo passaggio fra due pezzi, veloce e senza sprechi, ma fra i pezzi resta un gioco pari al kerf che nessun programma può togliere. "Pezzi separati" distanzia ogni pezzo e lo allarga di metà kerf, per un incastro preciso, con più materiale e più tempo. Per misurare il kerf taglia una striscia larga 100 mm in 10 pezzi con 9 tagli interni, riaccostali e misura: (100 − larghezza misurata) ÷ 9. I bordi esterni della striscia non devono essere ritagliati.</p>
+  <h3>I controlli</h3>
+  <p>A ogni calcolo il programma verifica i pezzi così come saranno tagliati: incastri che combaciano, pezzi che non si compenetrano, montaggio possibile un pezzo alla volta, materiale sufficiente ed equilibrio. Le misure sono quelle teoriche: il materiale vero può essere curvo o irregolare.</p>
+  <h3>Crediti</h3>
+  <p>LaserKit __VERSIONE__, © 2026 Giacomo Peli. Software open source con licenza Apache 2.0.</p>
+  <p>I puzzle usano il motore di <a href="https://github.com/giacomopeli/puzzlaser" target="_blank" rel="noopener">Puzzlaser</a>. La curva dell'incastro classico viene dal generatore di <a href="https://github.com/Draradech/jigsaw" target="_blank" rel="noopener">Draradech</a>.</p>
+  </div>
+  <div lang="en" hidden>
+  <h2>Quick guide</h2>
+  <h3>Recommended browser</h3>
+  <p>LaserKit works best in browsers based on Chromium: Chrome, Edge, Brave, Opera, Vivaldi. Only there can it rewrite the project file and save it by itself. In the others, such as Firefox and Safari, everything else works but each save downloads a copy. The Windows program already uses Chrome or Edge.</p>
+  <h3>Before cutting</h3>
+  <ol>
+    <li><b>Measure the thickness</b> of the material with a caliper: plywood sold as 3 mm may be 2.7 or 3.2. Enter the real value in "Thickness".</li>
+    <li><b>Enter the kerf</b>, the width of material burnt away by the beam. Every part is separate, so the correction is complete: outlines grow and holes and slots shrink by half the kerf.</li>
+    <li><b>Clearance</b> is the air left in every slot. Increase it if parts are hard to push in, set it to zero if they are loose.</li>
+    <li>Cut a single small part with its slot first and test the fit.</li>
+  </ol>
+  <h3>Importing into LightBurn or Inkscape</h3>
+  <p>Colours become layers, in working order: black for engraving, green for numbers, red for inner cuts, blue for outer cuts. Black and green should mark, not cut. With DXF the import unit must be millimetres. If there is more than one sheet, the exported file is a ZIP archive with one drawing per sheet. Always check that the imported size matches the one shown under "Sheet".</p>
+  <h3>Saving and resuming</h3>
+  <p>In the <b>File</b> menu, <b>Save</b> (Ctrl+S) creates a .laserkit file with the chosen model and all its settings; from then on it rewrites the same file, in Chrome and Edge, while other browsers download a copy. <b>Save as</b> (Ctrl+Shift+S) creates another one. After the first save, <b>Autosave</b> rewrites the file by itself after every change (Chrome, Edge and the Windows program); it can be turned off in the same menu. Each model has its own project: the name is at the top, with a dot if there are unsaved changes. <b>New</b> asks what to create and starts from the initial values, keeping machine and material. It also contains the images of yours used in the work and the 3D model of a sliced solid, so it can be reopened on another computer. To continue, use <b>Open</b> (Ctrl+O) or drop the file on the page: LaserKit goes back to the right model by itself. Puzzles are saved in a .puzzlaser file, the same as Puzzlaser.</p>
+  <h3>3D preview</h3>
+  <p>Drag to rotate, use the wheel to zoom, right button or Shift to pan. Click a part to see which one it is: it is highlighted on the cutting sheet too.</p>
+  <p><b>Assembly</b>, below the preview, shows the parts going into place one at a time, in the order of the instructions. You can pause it (space bar), move one step forwards or back, change the speed and rotate the model while it moves. Groups assembled separately form next to it. It works for puzzles too.</p>
+  <h3>Shopping list</h3>
+  <p>The column on the right and the instructions tell you what to buy: sheets, bolts, magnets, lampholders and so on, already multiplied by the number of copies. "Copy the list" puts it on the clipboard.</p>
+  <h3>Bridges</h3>
+  <p>They are small uncut spots that hold the parts in the sheet, so they do not fall into the grid or move while the beam is working. Turn on the "Bridges" section: they appear on the cutting sheet as orange dots, placed on straight stretches and away from corners. The size is the wood that is really left, kerf included. Start from 0.5 mm and increase it if parts come loose by themselves.</p>
+  <h3>Monuments</h3>
+  <p>The Eiffel Tower, Big Ben, the Mole Antonelliana, the pagoda, the Arc de Triomphe, the Parthenon, the Colosseum and the Tower of Pisa follow the proportions of the originals, simplified. Choose the size and the level of detail; the base is always there and carries the plaque, with the name of the monument if the text is empty. If the model is too small for the chosen thickness, the program enlarges it and tells you. Assemble in the order of the instructions: each storey locks the one below.</p>
+  <h3>Boxes</h3>
+  <p>Choose the type at the top left: rectangular, drawer cabinet, shapes and polygons, stackable, crossed corners, steps, tray with tilted walls, drawer dividers, curved back, house, with handle, sloped top, dice tower, wall shelf, nested set, Gridfinity baseplate, flexible hinge. "Ready-made" gives you a starting point. Sizes can be internal, external or those of a single compartment. In the compartment fields write millimetres separated by spaces: "40 60 *" makes two fixed columns and one that takes the rest. The "Opening" slider moves lids, doors and drawers. Numbers go on the inner faces and text on the outer ones, so the part with text has no number. Hinges and pivots are cut from the same sheet; only bolts, knobs, dowel handles and ring pins need bought parts.</p>
+  <p>"Inside the box", in the rectangular type, adds a lift-out tray, a plate with holes or bottle cradles. In the box with the curved back, the bottom, back and lid are a single sheet that bends every time it opens: wood can give way over time, so choose a flexible material and test the bend. The wall shelf needs suitable screws and plugs: the program does not calculate the weight it can carry.</p>
+  <p>For drawer dividers, enter the inner sizes of the drawer and draw the compartments in the "Plan" view: click a compartment to split or delete it, click a dimension to type it, drag to move a divider. Fixed dimensions stay put, the others share the space. Clear a dimension to release it. Walls and bottom can be added one by one.</p>
+  <p>"Gridfinity baseplate" makes the 42 mm grid for modular bins of the open Gridfinity standard, by cells or to fit a drawer. A laser cuts straight, so the openings follow the foot profile in steps, one per layer: the "Section" shows how it rests. Magnets and screw heads sit in a layer below the grid. If the baseplate does not fit the machine it is split into tiles with a hidden joint. Try a real bin on a single-cell baseplate before cutting the rest. Gridfinity is a system created by Zack Freedman; LaserKit is not affiliated with him.</p>
+  <p>In flexible walls, dense cuts allow bending. "Flexible hinge" makes one to size: choose the angle, the radius and one of six designs (straight, waves, zigzag, diamonds, ellipses, crossed). The same designs can be used in the boxes that bend. The program tells you the tightest radius at which the strips do not touch, but it does not know how strong your wood is: "Sample" prepares a few strips with increasing pitch, to be bent until you find the right one.</p>
+  <h3>3D model for other programs</h3>
+  <p>"Export", in the File menu, also saves the assembled model: STL to view or print it, OpenSCAD to edit it as code, STEP for SolidWorks, Fusion, FreeCAD and Onshape, where each part becomes a named solid body. Plates are at nominal size, without kerf, with the Z axis pointing up. Flexible walls are bent in facets.</p>
+  <h3>Sliced solid</h3>
+  <p>Load an STL or OBJ file: it becomes a stack of layers, each as tall as the material thickness. The final height is a whole number of layers. If the model appears lying down, change the vertical axis. Each layer is engraved with its number and the outline of the next one, both hidden once glued.</p>
+  <h3>Layered pictures</h3>
+  <p>The shapes include nine Christmas baubles, with a cap and a ribbon hole. For the round one, the width is the diameter. The ready-made compositions start from sizes that suit a tree.</p>
+  <p>In the "Composition" view choose a layer on the right and click a shape in the library, or drag it onto the picture. Layer 1 is the farthest. Every layer also contains whatever is in front of it: you cannot see it, but this way each loose part always has wood to be glued on. For a single object you can avoid this by clearing "also on the layers below" next to its name: it stays on its own layer only, and the checks tell you if there is no wood under it. Hills, grass and waves fill the space down to the bottom edge by themselves. Details thinner than the minimum are shown in red and are not cut.</p>
+  <p>In "My images" add PNG, JPEG, WebP or SVG files: they become a silhouette, or a relief with one tone per layer. The image stays on your computer, in the memory of this browser; "Save library" makes a copy in a file. Photos work well only if the subject stands out from the background.</p>
+  <h3>Rulers</h3>
+  <p>Straight rulers, set squares and protractors, with an engraved scale and a cut outline. Each edge has its own unit: centimetres, millimetres, fractional or decimal inches, or metres to scale, such as 1:100. The marks never move: the kerf only widens the cutting line, so with zero "On the edge" the finished edge falls exactly on zero. This is why the kerf must be measured well. After importing, do not resize the drawing, and check the distance between two far marks with a caliper.</p>
+  <p>A ruler longer than your machine can be divided into parts joined with dovetails: turn on "Long ruler". Engrave before cutting, so the part cannot move. It is a tool for drawing and workshop use, not a certified one.</p>
+  <h3>Mandalas</h3>
+  <p>On the pictures page choose "Mandala" for a single pierced part, or "Layered mandala" to give it depth. "New design" generates another one; the number lets you find it again. The wood between two openings is never narrower than the thinnest bridge: for more detail, increase the diameter or reduce that size. In carved layers the openings get narrower towards the back, in the bowl the centre is the farthest point, in the raised one it stands out towards the viewer.</p>
+  <h3>Lamps</h3>
+  <p>Five families: radial fins, double shell, horizontal layers, pierced lantern and polyhedron. Choose "Table" or "Pendant", then the light source: the suggested hole for the lampholder is only a guide, so measure yours with a caliper. The bulb size is used to check that the wood stays away from it. "Light on", below the preview, shows the glow and the shadows.</p>
+  <p>Use only low-power LED bulbs, never halogen, incandescent or real candles: wood burns. Lampholder, cable and strain relief must be bought, certified and suitable for the weight. The program does not check electrical safety: if you are not experienced, have an electrician make the connection.</p>
+  <h3>Layered keychains</h3>
+  <p>On the pictures page choose "Layered keychain": a figure from the library or your own image, a name, or both. There is always wood under every letter to glue it on. Write several names separated by commas to get one keychain each. "LaserKit Round" is our own typeface, the same on every computer; the others are the ones installed on yours.</p>
+  <h3>Puzzles</h3>
+  <p>Five types: classic, hexagons, circle, Celtic and Voronoi. "New variant" changes the shape of the pieces; "Find the best one" tries many for a few seconds and keeps the one with the fewest errors and warnings and the firmest tabs. Only the seed changes. While it is searching the program is locked: wait for the bar to fill, or stop early.</p>
+  <p>"3D model" shows the assembled puzzle, and the exploded view spreads the pieces, raises the frame and lowers the backing board. The saved project is a .puzzlaser file, which also contains the image: it is the same format as Puzzlaser. Keys: R recalculate, N new variant, M find the best one, F fit, Ctrl+S save, Ctrl+O open.</p>
+  <p><b>Puzzle from an image</b>: turn on Image and choose a drawing, ideally black on a light or transparent background. "Outline" gives the puzzle the shape of the figure, with or without the engraved drawing; "Engraving only" puts the drawing on a normal puzzle. The margin strengthens thin parts. The drawing is a separate orange layer, to be engraved in fill mode before cutting. Photos and shades are not suitable: they turn into solid areas.</p>
+  <p><b>Starter tabs</b>: tabs on the outline of the puzzle. With a frame, the pieces that carry them lock into its inner edge and show where to start.</p>
+  <p><b>Kerf in puzzles</b>: "Single line" makes one pass between two pieces, fast and with no waste, but a gap equal to the kerf remains between pieces and no software can remove it. "Separate pieces" spaces each piece apart and enlarges it by half the kerf, for a precise fit, with more material and time. To measure the kerf, cut a 100 mm wide strip into 10 pieces with 9 inner cuts, push them back together and measure: (100 − measured width) ÷ 9. Do not recut the outer edges of the strip.</p>
+  <h3>The checks</h3>
+  <p>At every calculation the program checks the parts exactly as they will be cut: matching slots, no overlapping parts, an assembly that works one part at a time, enough material and balance. Sizes are theoretical: real material may be warped or uneven.</p>
+  <h3>Credits</h3>
+  <p>LaserKit __VERSIONE__, © 2026 Giacomo Peli. Open source software under the Apache License 2.0.</p>
+  <p>Puzzles use the engine of <a href="https://github.com/giacomopeli/puzzlaser" target="_blank" rel="noopener">Puzzlaser</a>. The classic tab curve comes from the generator by <a href="https://github.com/Draradech/jigsaw" target="_blank" rel="noopener">Draradech</a>.</p>
+  </div>
+  <details><summary>three.js, Clipper, JSBN</summary><pre>__LICENZE__</pre></details>
+  <form method="dialog"><button class="btn pri" id="dlgClose">Chiudi</button></form>
+</dialog>
+
+<script>
+/*__TRE__*/
+</script>
+<script id="motore">
+/*__MOTORE__*/
+</script>
+<script>
+/*__VISTA__*/
+</script>
+<script>
+/*__LINGUE__*/
+/*__APP__*/
+</script>
+</body>
+</html>
